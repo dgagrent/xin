@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>电信客户流失预测系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px 0;
+        }
+        .card {
+            border: none;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        .card-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 15px 15px 0 0 !important;
+            padding: 20px;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            padding: 12px 30px;
+            font-weight: 600;
+        }
+        .btn-primary:hover {
+            opacity: 0.9;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .result-high {
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a5a 100%);
+            color: white;
+            border-left: 5px solid #dc3545;
+        }
+        .result-medium {
+            background: linear-gradient(135deg, #ffd93d 0%, #f5c518 100%);
+            color: #333;
+            border-left: 5px solid #ffc107;
+        }
+        .result-low {
+            background: linear-gradient(135deg, #6bcf6b 0%, #51b858 100%);
+            color: white;
+            border-left: 5px solid #28a745;
+        }
+        .form-label {
+            font-weight: 500;
+            color: #333;
+        }
+        .section-title {
+            color: #667eea;
+            font-weight: 600;
+            margin-bottom: 15px;
+            padding-bottom: 5px;
+            border-bottom: 2px solid #667eea;
+        }
+        .loading {
+            text-align: center;
+            padding: 20px;
+        }
+        .spinner-border {
+            width: 3rem;
+            height: 3rem;
+        }
+        .nav-tabs .nav-link {
+            color: #667eea;
+            font-weight: 500;
+        }
+        .nav-tabs .nav-link.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+        }
+        .upload-area {
+            border: 2px dashed #667eea;
+            border-radius: 10px;
+            padding: 40px;
+            text-align: center;
+            background: #f8f9fa;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .upload-area:hover {
+            background: #e9ecef;
+            border-color: #764ba2;
+        }
+        .upload-area.dragover {
+            background: #e9ecef;
+            border-color: #764ba2;
+        }
+        .stat-card {
+            border-radius: 10px;
+            padding: 15px;
+            text-align: center;
+            color: white;
+        }
+        .stat-high { background: linear-gradient(135deg, #ff6b6b 0%, #ee5a5a 100%); }
+        .stat-medium { background: linear-gradient(135deg, #ffd93d 0%, #f5c518 100%); color: #333; }
+        .stat-low { background: linear-gradient(135deg, #6bcf6b 0%, #51b858 100%); }
+        .stat-total { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .table-container {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-lg-10">
+                <div class="card">
+                    <div class="card-header text-center">
+                        <h2 class="mb-0"><i class="bi bi-phone"></i> 电信客户流失预测系统</h2>
+                        <p class="mb-0 mt-2">基于机器学习的客户流失风险评估</p>
+                    </div>
+                    <div class="card-body p-4">
+                        <!-- 标签页导航 -->
+                        <ul class="nav nav-tabs mb-4" id="myTab" role="tablist">
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link active" id="single-tab" data-bs-toggle="tab" data-bs-target="#single" type="button">
+                                    <i class="bi bi-person"></i> 单客户预测
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link" id="batch-tab" data-bs-toggle="tab" data-bs-target="#batch" type="button">
+                                    <i class="bi bi-people"></i> 批量预测
+                                </button>
+                            </li>
+                        </ul>
+
+                        <!-- 标签页内容 -->
+                        <div class="tab-content" id="myTabContent">
+                            <!-- 单客户预测 -->
+                            <div class="tab-pane fade show active" id="single" role="tabpanel">
+                                <form id="predictForm">
+                                    <!-- 基本信息 -->
+                                    <h5 class="section-title"><i class="bi bi-person"></i> 客户基本信息</h5>
+                                    <div class="row mb-3">
+                                        <div class="col-md-6">
+                                            <label class="form-label">在网时长 (月)</label>
+                                            <input type="number" class="form-control" name="tenure" value="12" min="0" max="100" required>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label">月费用 ($)</label>
+                                            <input type="number" class="form-control" name="MonthlyCharges" value="70" min="0" step="0.01" required>
+                                        </div>
+                                    </div>
+                                    <div class="row mb-3">
+                                        <div class="col-md-6">
+                                            <label class="form-label">性别</label>
+                                            <select class="form-select" name="gender">
+                                                <option value="Male" selected>男</option>
+                                                <option value="Female">女</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label">是否老年人</label>
+                                            <select class="form-select" name="SeniorCitizen">
+                                                <option value="0" selected>否</option>
+                                                <option value="1">是</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="row mb-3">
+                                        <div class="col-md-6">
+                                            <label class="form-label">是否有伴侣</label>
+                                            <select class="form-select" name="Partner">
+                                                <option value="No" selected>否</option>
+                                                <option value="Yes">是</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label">是否有家属</label>
+                                            <select class="form-select" name="Dependents">
+                                                <option value="No" selected>否</option>
+                                                <option value="Yes">是</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    
+                                    <!-- 服务信息 -->
+                                    <h5 class="section-title mt-4"><i class="bi bi-list-check"></i> 服务信息</h5>
+                                    <div class="row mb-3">
+                                        <div class="col-md-6">
+                                            <label class="form-label">合同类型</label>
+                                            <select class="form-select" name="Contract">
+                                                <option value="Month-to-month" selected>月付</option>
+                                                <option value="One year">年付</option>
+                                                <option value="Two year">两年付</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label">支付方式</label>
+                                            <select class="form-select" name="PaymentMethod">
+                                                <option value="Electronic check" selected>电子支票</option>
+                                                <option value="Mailed check">邮寄支票</option>
+                                                <option value="Bank transfer (automatic)">银行转账</option>
+                                                <option value="Credit card (automatic)">信用卡</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="row mb-3">
+                                        <div class="col-md-6">
+                                            <label class="form-label">互联网服务</label>
+                                            <select class="form-select" name="InternetService">
+                                                <option value="Fiber optic" selected>光纤</option>
+                                                <option value="DSL">DSL</option>
+                                                <option value="No">无</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label">电话服务</label>
+                                            <select class="form-select" name="PhoneService">
+                                                <option value="Yes" selected>是</option>
+                                                <option value="No">否</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    
+                                    <!-- 附加服务 -->
+                                    <h5 class="section-title mt-4"><i class="bi bi-gift"></i> 附加服务</h5>
+                                    <div class="row mb-3">
+                                        <div class="col-md-4">
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" name="OnlineSecurity" value="Yes" id="onlineSecurity">
+                                                <label class="form-check-label" for="onlineSecurity">在线安全</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" name="OnlineBackup" value="Yes" id="onlineBackup">
+                                                <label class="form-check-label" for="onlineBackup">在线备份</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" name="DeviceProtection" value="Yes" id="deviceProtection">
+                                                <label class="form-check-label" for="deviceProtection">设备保护</label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="row mb-3">
+                                        <div class="col-md-4">
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" name="TechSupport" value="Yes" id="techSupport">
+                                                <label class="form-check-label" for="techSupport">技术支持</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" name="StreamingTV" value="Yes" id="streamingTV">
+                                                <label class="form-check-label" for="streamingTV">流媒体电视</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" name="StreamingMovies" value="Yes" id="streamingMovies">
+                                                <label class="form-check-label" for="streamingMovies">流媒体电影</label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="row mb-4">
+                                        <div class="col-md-6">
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" name="PaperlessBilling" value="Yes" id="paperlessBilling" checked>
+                                                <label class="form-check-label" for="paperlessBilling">电子账单</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" name="MultipleLines" value="Yes" id="multipleLines">
+                                                <label class="form-check-label" for="multipleLines">多条电话线</label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="d-grid gap-2">
+                                        <button type="submit" class="btn btn-primary btn-lg" id="submitBtn">
+                                            <i class="bi bi-magic"></i> 预测流失风险
+                                        </button>
+                                        <button type="button" class="btn btn-outline-secondary" id="sampleBtn">
+                                            <i class="bi bi-clipboard"></i> 填充示例数据
+                                        </button>
+                                    </div>
+                                </form>
+                                
+                                <!-- 加载中 -->
+                                <div id="loading" class="loading" style="display: none;">
+                                    <div class="spinner-border text-primary" role="status">
+                                        <span class="visually-hidden">Loading...</span>
+                                    </div>
+                                    <p class="mt-3">正在预测中...</p>
+                                </div>
+                                
+                                <!-- 结果显示 -->
+                                <div id="result" class="mt-4" style="display: none;">
+                                    <h5 class="section-title"><i class="bi bi-graph-up"></i> 预测结果</h5>
+                                    <div id="resultContent" class="p-4 rounded"></div>
+                                </div>
+                            </div>
+
+                            <!-- 批量预测 -->
+                            <div class="tab-pane fade" id="batch" role="tabpanel">
+                                <div class="row mb-4">
+                                    <div class="col-md-6">
+                                        <div class="upload-area" id="uploadArea">
+                                            <i class="bi bi-cloud-upload" style="font-size: 48px; color: #667eea;"></i>
+                                            <h5 class="mt-3">点击或拖拽CSV文件到这里</h5>
+                                            <p class="text-muted">支持 .csv 格式文件</p>
+                                            <input type="file" id="csvFile" accept=".csv" style="display: none;">
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="d-grid gap-2 h-100">
+                                            <button class="btn btn-outline-primary" id="downloadTemplate">
+                                                <i class="bi bi-download"></i> 下载CSV模板
+                                            </button>
+                                            <button class="btn btn-primary" id="batchPredictBtn" disabled>
+                                                <i class="bi bi-play-fill"></i> 开始批量预测
+                                            </button>
+                                            <button class="btn btn-outline-secondary" id="clearBatch">
+                                                <i class="bi bi-trash"></i> 清除数据
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <!-- 文件信息 -->
+                                <div id="fileInfo" class="alert alert-info" style="display: none;">
+                                    <i class="bi bi-file-earmark-text"></i> 已选择文件: <span id="fileName"></span>
+                                    <span class="badge bg-primary ms-2" id="rowCount">0 行</span>
+                                </div>
+                                
+                                <!-- 加载中 -->
+                                <div id="batchLoading" class="loading" style="display: none;">
+                                    <div class="spinner-border text-primary" role="status">
+                                        <span class="visually-hidden">Loading...</span>
+                                    </div>
+                                    <p class="mt-3">正在批量预测中...</p>
+                                </div>
+                                
+                                <!-- 批量预测结果 -->
+                                <div id="batchResult" style="display: none;">
+                                    <h5 class="section-title"><i class="bi bi-pie-chart"></i> 批量预测结果</h5>
+                                    
+                                    <!-- 统计卡片 -->
+                                    <div class="row mb-4">
+                                        <div class="col-md-3">
+                                            <div class="stat-card stat-total">
+                                                <h3 id="totalCount">0</h3>
+                                                <p class="mb-0">总客户数</p>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <div class="stat-card stat-high">
+                                                <h3 id="highRiskCount">0</h3>
+                                                <p class="mb-0">高风险</p>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <div class="stat-card stat-medium">
+                                                <h3 id="mediumRiskCount">0</h3>
+                                                <p class="mb-0">中风险</p>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <div class="stat-card stat-low">
+                                                <h3 id="lowRiskCount">0</h3>
+                                                <p class="mb-0">低风险</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <!-- 图表 -->
+                                    <div class="row mb-4">
+                                        <div class="col-md-6">
+                                            <div class="card">
+                                                <div class="card-body">
+                                                    <h6 class="card-title text-center">风险等级分布</h6>
+                                                    <canvas id="riskPieChart"></canvas>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="card">
+                                                <div class="card-body">
+                                                    <h6 class="card-title text-center">流失概率分布</h6>
+                                                    <canvas id="probabilityChart"></canvas>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <!-- 结果表格 -->
+                                    <div class="card mb-4">
+                                        <div class="card-body">
+                                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                                <h6 class="card-title mb-0">详细预测结果</h6>
+                                                <button class="btn btn-success btn-sm" id="downloadResults">
+                                                    <i class="bi bi-download"></i> 导出结果
+                                                </button>
+                                            </div>
+                                            <div class="table-container">
+                                                <table class="table table-striped table-hover" id="resultTable">
+                                                    <thead>
+                                                        <tr>
+                                                            <th>序号</th>
+                                                            <th>在网时长</th>
+                                                            <th>月费用</th>
+                                                            <th>合约类型</th>
+                                                            <th>互联网服务</th>
+                                                            <th>流失概率</th>
+                                                            <th>风险等级</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody></tbody>
+                                                </table>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="text-center text-white mt-3">
+                    <small>Powered by XGBoost + Flask + Bootstrap</small>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let batchData = [];
+        let batchResults = [];
+        let riskPieChart = null;
+        let probabilityChart = null;
+        
+        // 单客户预测 - 填充示例数据
+        $('#sampleBtn').click(function() {
+            const sampleData = {
+                'gender': 'Male',
+                'SeniorCitizen': 0,
+                'Partner': 'Yes',
+                'Dependents': 'No',
+                'tenure': 2,
+                'PhoneService': 'Yes',
+                'MultipleLines': 'No',
+                'InternetService': 'Fiber optic',
+                'OnlineSecurity': 'No',
+                'OnlineBackup': 'No',
+                'DeviceProtection': 'No',
+                'TechSupport': 'No',
+                'StreamingTV': 'No',
+                'StreamingMovies': 'No',
+                'Contract': 'Month-to-month',
+                'PaperlessBilling': 'Yes',
+                'PaymentMethod': 'Electronic check',
+                'MonthlyCharges': 70.7
+            };
+            
+            $('input, select').each(function() {
+                const name = $(this).attr('name');
+                if (name && sampleData[name] !== undefined) {
+                    if ($(this).attr('type') === 'checkbox') {
+                        $(this).prop('checked', sampleData[name] === 'Yes');
+                    } else {
+                        $(this).val(sampleData[name]);
+                    }
+                }
+            });
+        });
+        
+        // 单客户预测 - 表单提交
+        $('#predictForm').on('submit', function(e) {
+            e.preventDefault();
+            
+            $('#loading').show();
+            $('#result').hide();
+            $('#submitBtn').prop('disabled', true);
+            
+            const formData = {};
+            $(this).find('input, select').each(function() {
+                const name = $(this).attr('name');
+                if (name) {
+                    if (this.type === 'checkbox') {
+                        formData[name] = $(this).is(':checked') ? 'Yes' : 'No';
+                    } else {
+                        formData[name] = $(this).val();
+                    }
+                }
+            });
+            
+            formData.tenure = parseInt(formData.tenure);
+            formData.MonthlyCharges = parseFloat(formData.MonthlyCharges);
+            formData.SeniorCitizen = parseInt(formData.SeniorCitizen);
+            
+            $.ajax({
+                url: '/predict',
+                method: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify(formData),
+                success: function(response) {
+                    $('#loading').hide();
+                    $('#result').show();
+                    $('#submitBtn').prop('disabled', false);
+                    
+                    const riskClass = 'result-' + response.risk_level;
+                    const riskText = response.risk_level === 'high' ? '🔴 高风险' : 
+                                    response.risk_level === 'medium' ? '🟡 中风险' : '🟢 低风险';
+                    const churnText = response.churn_prediction === 1 ? '⚠️ 可能流失' : '✅ 预计留存';
+                    
+                    $('#resultContent').attr('class', 'p-4 rounded ' + riskClass);
+                    $('#resultContent').html(`
+                        <div class="row text-center">
+                            <div class="col-12 mb-3">
+                                <h4>${churnText}</h4>
+                            </div>
+                            <div class="col-6">
+                                <p class="mb-1"><strong>流失概率</strong></p>
+                                <h3>${(response.churn_probability * 100).toFixed(2)}%</h3>
+                            </div>
+                            <div class="col-6">
+                                <p class="mb-1"><strong>风险等级</strong></p>
+                                <h3>${riskText}</h3>
+                            </div>
+                            <div class="col-12 mt-3">
+                                <small class="opacity-75">预测耗时: ${response.prediction_time_ms}ms</small>
+                            </div>
+                        </div>
+                    `);
+                },
+                error: function(xhr) {
+                    $('#loading').hide();
+                    $('#submitBtn').prop('disabled', false);
+                    
+                    let errorMsg = '预测失败';
+                    try {
+                        const response = JSON.parse(xhr.responseText);
+                        errorMsg = response.error || errorMsg;
+                    } catch(e) {}
+                    
+                    alert('预测失败: ' + errorMsg);
+                }
+            });
+        });
+        
+        // ========== 批量预测功能 ==========
+        
+        // 下载CSV模板
+        $('#downloadTemplate').click(function() {
+            const template = `gender,SeniorCitizen,Partner,Dependents,tenure,PhoneService,MultipleLines,InternetService,OnlineSecurity,OnlineBackup,DeviceProtection,TechSupport,StreamingTV,StreamingMovies,Contract,PaperlessBilling,PaymentMethod,MonthlyCharges
+Male,0,No,No,12,Yes,No,Fiber optic,No,No,No,No,No,No,Month-to-month,Yes,Electronic check,70
+Female,1,Yes,Yes,24,Yes,Yes,DSL,Yes,Yes,Yes,Yes,No,No,One year,No,Credit card,80
+Male,0,Yes,No,6,Yes,No,Fiber optic,No,No,No,No,Yes,Yes,Month-to-month,Yes,Electronic check,100`;
+            
+            const blob = new Blob([template], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'batch_prediction_template.csv';
+            link.click();
+        });
+        
+        // 文件上传区域点击
+        $('#uploadArea').click(function() {
+            $('#csvFile').click();
+        });
+        
+        // 文件选择
+        $('#csvFile').change(function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                handleFile(file);
+            }
+        });
+        
+        // 拖拽上传
+        $('#uploadArea').on('dragover', function(e) {
+            e.preventDefault();
+            $(this).addClass('dragover');
+        });
+        
+        $('#uploadArea').on('dragleave', function() {
+            $(this).removeClass('dragover');
+        });
+        
+        $('#uploadArea').on('drop', function(e) {
+            e.preventDefault();
+            $(this).removeClass('dragover');
+            const file = e.originalEvent.dataTransfer.files[0];
+            if (file && file.name.endsWith('.csv')) {
+                handleFile(file);
+            } else {
+                alert('请上传CSV格式文件');
+            }
+        });
+        
+        // 处理CSV文件
+        function handleFile(file) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const text = e.target.result;
+                const lines = text.split('\n').filter(line => line.trim());
+                
+                if (lines.length < 2) {
+                    alert('CSV文件至少需要包含表头和一行数据');
+                    return;
+                }
+                
+                // 解析CSV
+                const headers = lines[0].split(',').map(h => h.trim());
+                batchData = [];
+                
+                for (let i = 1; i < lines.length; i++) {
+                    const values = lines[i].split(',');
+                    if (values.length === headers.length) {
+                        const row = {};
+                        headers.forEach((header, index) => {
+                            row[header] = values[index].trim();
+                        });
+                        batchData.push(row);
+                    }
+                }
+                
+                // 显示文件信息
+                $('#fileInfo').show();
+                $('#fileName').text(file.name);
+                $('#rowCount').text(batchData.length + ' 行');
+                $('#batchPredictBtn').prop('disabled', false);
+            };
+            reader.readAsText(file);
+        }
+        
+        // 批量预测
+        $('#batchPredictBtn').click(function() {
+            if (batchData.length === 0) {
+                alert('请先上传CSV文件');
+                return;
+            }
+            
+            $('#batchLoading').show();
+            $('#batchResult').hide();
+            
+            $.ajax({
+                url: '/predict_batch',
+                method: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify({ customers: batchData }),
+                success: function(response) {
+                    $('#batchLoading').hide();
+                    $('#batchResult').show();
+                    
+                    batchResults = response.predictions;
+                    displayBatchResults(response);
+                },
+                error: function(xhr) {
+                    $('#batchLoading').hide();
+                    let errorMsg = '批量预测失败';
+                    try {
+                        const response = JSON.parse(xhr.responseText);
+                        errorMsg = response.error || errorMsg;
+                    } catch(e) {}
+                    alert(errorMsg);
+                }
+            });
+        });
+        
+        // 显示批量预测结果
+        function displayBatchResults(data) {
+            // 统计
+            const total = data.total_count;
+            const high = data.high_risk_count;
+            const medium = batchResults.filter(r => r.risk_level === 'medium').length;
+            const low = total - high - medium;
+            
+            $('#totalCount').text(total);
+            $('#highRiskCount').text(high);
+            $('#mediumRiskCount').text(medium);
+            $('#lowRiskCount').text(low);
+            
+            // 风险分布饼图
+            if (riskPieChart) riskPieChart.destroy();
+            const pieCtx = document.getElementById('riskPieChart').getContext('2d');
+            riskPieChart = new Chart(pieCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['高风险', '中风险', '低风险'],
+                    datasets: [{
+                        data: [high, medium, low],
+                        backgroundColor: ['#ff6b6b', '#ffd93d', '#6bcf6b']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: { position: 'bottom' }
+                    }
+                }
+            });
+            
+            // 概率分布直方图
+            if (probabilityChart) probabilityChart.destroy();
+            const probCtx = document.getElementById('probabilityChart').getContext('2d');
+            const probabilities = batchResults.map(r => r.churn_probability * 100);
+            
+            probabilityChart = new Chart(probCtx, {
+                type: 'bar',
+                data: {
+                    labels: batchResults.map((_, i) => i + 1),
+                    datasets: [{
+                        label: '流失概率 (%)',
+                        data: probabilities,
+                        backgroundColor: probabilities.map(p => 
+                            p >= 50 ? '#ff6b6b' : p >= 30 ? '#ffd93d' : '#6bcf6b'
+                        )
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: { 
+                            beginAtZero: true,
+                            max: 100,
+                            title: { display: true, text: '概率 (%)' }
+                        },
+                        x: { 
+                            title: { display: true, text: '客户序号' }
+                        }
+                    }
+                }
+            });
+            
+            // 填充表格
+            const tbody = $('#resultTable tbody');
+            tbody.empty();
+            
+            batchResults.forEach((result, index) => {
+                const customer = batchData[index];
+                const riskBadge = result.risk_level === 'high' ? '<span class="badge bg-danger">高</span>' :
+                                 result.risk_level === 'medium' ? '<span class="badge bg-warning">中</span>' :
+                                 '<span class="badge bg-success">低</span>';
+                
+                tbody.append(`
+                    <tr>
+                        <td>${index + 1}</td>
+                        <td>${customer.tenure || '-'}</td>
+                        <td>${customer.MonthlyCharges || '-'}</td>
+                        <td>${customer.Contract || '-'}</td>
+                        <td>${customer.InternetService || '-'}</td>
+                        <td>${(result.churn_probability * 100).toFixed(2)}%</td>
+                        <td>${riskBadge}</td>
+                    </tr>
+                `);
+            });
+        }
+        
+        // 导出结果
+        $('#downloadResults').click(function() {
+            if (batchResults.length === 0) return;
+            
+            let csv = '序号,在网时长,月费用,合约类型,互联网服务,流失概率,风险等级,预测结果\n';
+            
+            batchResults.forEach((result, index) => {
+                const customer = batchData[index];
+                csv += `${index + 1},${customer.tenure || ''},${customer.MonthlyCharges || ''},${customer.Contract || ''},${customer.InternetService || ''},${(result.churn_probability * 100).toFixed(2)}%,${result.risk_level},${result.churn_prediction === 1 ? '流失' : '留存'}\n`;
+            });
+            
+            const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = `batch_prediction_results_${new Date().getTime()}.csv`;
+            link.click();
+        });
+        
+        // 清除数据
+        $('#clearBatch').click(function() {
+            batchData = [];
+            batchResults = [];
+            $('#fileInfo').hide();
+            $('#batchResult').hide();
+            $('#batchPredictBtn').prop('disabled', true);
+            $('#csvFile').val('');
+        });
+    </script>
+</body>
+</html>

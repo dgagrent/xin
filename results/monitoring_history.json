@@ -1,0 +1,23 @@
+[
+  {
+    "timestamp": "2026-02-25T22:55:52.319383",
+    "metrics": {
+      "accuracy": 0.73450070989115,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "auc_roc": 0.7220606611904367,
+      "timestamp": "2026-02-25T22:55:52.319383"
+    },
+    "check_result": {
+      "status": "degraded",
+      "needs_retrain": true,
+      "auc_drop": 0.11793933880956331,
+      "f1_drop": 0.58,
+      "baseline_auc": 0.84,
+      "current_auc": 0.7220606611904367,
+      "baseline_f1": 0.58,
+      "current_f1": 0.0
+    }
+  }
+]
